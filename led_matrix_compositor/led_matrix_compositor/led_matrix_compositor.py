@@ -513,6 +513,26 @@ class LEDMatrixCompositor(Node):
             self.clear_group(group['name'])
 
 
+# Причина отказа rcl, когда контекст уже закрыл обработчик SIGINT (RCL_RET_ALREADY_SHUTDOWN).
+ALREADY_SHUT_DOWN = 'rcl_shutdown already called'
+
+
+def shutdown_rclpy(ros=rclpy):
+    """Закрыть контекст rclpy, если его ещё не закрыл обработчик SIGINT.
+
+    ``rclpy.shutdown()`` после сигнала (и ``try_shutdown`` - гонка с потоком обработчика, rmw_zenoh
+    закрывает сессию не мгновенно) падал ``RCLError: rcl_shutdown already called`` на каждой
+    остановке контейнера led-matrix (krikz/rob_box_project, выкатки 16.12.2026 22:18Z и
+    17.12 00:34:49Z): «process has died … exit code 1». Отказ ровно с этой причиной - штатная
+    остановка; любая другая ошибка летит дальше.
+    """
+    try:
+        ros.try_shutdown()
+    except Exception as exc:  # noqa: B902 - RCLError лежит в приватном rclpy._rclpy_pybind11
+        if ALREADY_SHUT_DOWN not in str(exc):
+            raise
+
+
 def main(args=None):
     rclpy.init(args=args)
     led_matrix_compositor = LEDMatrixCompositor()
@@ -523,7 +543,7 @@ def main(args=None):
         pass
     finally:
         led_matrix_compositor.destroy_node()
-        rclpy.shutdown()
+        shutdown_rclpy()
 
 if __name__ == '__main__':
     main()
