@@ -31,11 +31,11 @@ class LEDMatrixCompositor(Node):
             self.get_logger().info(f"Compositor configuration loaded from YAML: {config_file}")
         else:
             if config_file:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f"Compositor config file not found: {config_file}; using embedded defaults"
                 )
             else:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     "No config_file parameter set; using embedded defaults. "
                     "Deployments must pass the YAML config via launch."
                 )
@@ -287,7 +287,7 @@ class LEDMatrixCompositor(Node):
             if group_name not in self.logical_groups_map:
                 # Показываем предупреждение только один раз для каждой неизвестной группы
                 if group_name not in self.warned_unknown_groups:
-                    self.get_logger().warn(f"Unknown logical group: '{group_name}'")
+                    self.get_logger().warning(f"Unknown logical group: '{group_name}'")
                     self.warned_unknown_groups.add(group_name)
                 return
 
@@ -298,17 +298,17 @@ class LEDMatrixCompositor(Node):
             expected_size = expected_width * expected_height * 3
 
             if msg.width != expected_width or msg.height != expected_height:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f"Image size {msg.width}x{msg.height} doesn't match group '{group_name}' size {expected_width}x{expected_height}"
                 )
                 return
 
             if msg.encoding != 'rgb8':
-                self.get_logger().warn(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
+                self.get_logger().warning(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
                 return
 
             if len(msg.data) != expected_size:
-                self.get_logger().warn(f"Image data size {len(msg.data)} doesn't match expected size {expected_size}")
+                self.get_logger().warning(f"Image data size {len(msg.data)} doesn't match expected size {expected_size}")
                 return
 
             self._handle_logical_group(group, msg.data)
@@ -323,16 +323,16 @@ class LEDMatrixCompositor(Node):
         if unknown:
             for name in unknown:
                 if name not in self.warned_unknown_groups:
-                    self.get_logger().warn(f"Unknown logical group: '{name}'")
+                    self.get_logger().warning(f"Unknown logical group: '{name}'")
                     self.warned_unknown_groups.add(name)
             return
         if msg.encoding != 'rgb8':
-            self.get_logger().warn(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
+            self.get_logger().warning(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
             return
         groups = [self.logical_groups_map[n] for n in names]
         pixels = sum(g['width'] * g['height'] for g in groups)
         if msg.height != 1 or msg.width != pixels or len(msg.data) != pixels * 3:
-            self.get_logger().warn(
+            self.get_logger().warning(
                 f"Frame {msg.width}x{msg.height} ({len(msg.data)} bytes) doesn't match groups "
                 f"{names}: expected {pixels}x1 ({pixels * 3} bytes)"
             )
@@ -494,7 +494,7 @@ class LEDMatrixCompositor(Node):
         if group_name not in self.logical_groups_map:
             # Показываем предупреждение только один раз для каждой неизвестной группы
             if group_name not in self.warned_unknown_groups:
-                self.get_logger().warn(f"Unknown logical group: '{group_name}'")
+                self.get_logger().warning(f"Unknown logical group: '{group_name}'")
                 self.warned_unknown_groups.add(group_name)
             return
 
