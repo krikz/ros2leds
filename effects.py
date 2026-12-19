@@ -107,7 +107,7 @@ class RobotMouthPublisher(Node):
 
         except Exception as e:
             self.get_logger().error(f"❌ Audio monitoring error: {str(e)}")
-            self.get_logger().warn("⚠️ FALLBACK: Using synthetic audio signal generation")
+            self.get_logger().warning("⚠️ FALLBACK: Using synthetic audio signal generation")
 
             # Резервный генератор амплитуды (исправлено!)
             def fallback_audio_callback(timer):

@@ -95,7 +95,7 @@ class LEDMatrixSimple(Node):
                 self.get_logger().error(f"Failed to initialize LED matrix: {str(e)}")
                 self.matrix_initialized = False
         else:
-            self.get_logger().warn("Running in simulation mode (pi5neo not available)")
+            self.get_logger().warning("Running in simulation mode (pi5neo not available)")
 
         # Подписываемся на топик с данными
         self.data_subscription = self.create_subscription(
@@ -115,13 +115,13 @@ class LEDMatrixSimple(Node):
     def data_callback(self, msg):
         """Обрабатывает входящие данные для отображения на матрице."""
         if not self.matrix_initialized:
-            self.get_logger().warn("Matrix not initialized, skipping data")
+            self.get_logger().warning("Matrix not initialized, skipping data")
             return
 
         # Проверяем длину данных
         expected_length = self.num_leds * 3
         if len(msg.data) != expected_length:
-            self.get_logger().warn(f"Received data with incorrect length: {len(msg.data)} (expected {expected_length})")
+            self.get_logger().warning(f"Received data with incorrect length: {len(msg.data)} (expected {expected_length})")
             return
 
         try:
@@ -176,7 +176,7 @@ class LEDMatrixSimple(Node):
         now = time.monotonic()
         if now - self._limit_log_at < 60.0:
             return
-        self.get_logger().warn(
+        self.get_logger().warning(
             f"Current limiter: {self._limited_frames} frame(s) scaled down to stay under "
             f"{self.max_current_ma:.0f} mA (deepest scale {self._min_scale:.2f})"
         )
@@ -197,21 +197,21 @@ class LEDMatrixSimple(Node):
             через fill_strip(0,0,0,0) + update_strip().
         """
         if not self.matrix_initialized:
-            self.get_logger().warn("Matrix not initialized, cannot clear")
+            self.get_logger().warning("Matrix not initialized, cannot clear")
             return
 
         for attempt in range(1, retries + 1):
             try:
                 self.neo.clear_strip()
             except Exception as e:
-                self.get_logger().warn(f"clear_strip failed (attempt {attempt}/{retries}): {str(e)}")
+                self.get_logger().warning(f"clear_strip failed (attempt {attempt}/{retries}): {str(e)}")
 
             try:
                 self.neo.update_strip()
                 self.get_logger().info("Matrix cleared on shutdown")
                 return
             except Exception as e:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f"update_strip failed (attempt {attempt}/{retries}): {str(e)}"
                 )
                 # SPI-устройство могло пропасть (например, удалено при остановке):
@@ -223,13 +223,13 @@ class LEDMatrixSimple(Node):
                 try:
                     self.neo.open_spi_device(self.spi_device)
                 except Exception as e:
-                    self.get_logger().warn(f"Failed to reopen SPI device: {str(e)}")
+                    self.get_logger().warning(f"Failed to reopen SPI device: {str(e)}")
 
         # Финальная попытка: force-очистка через fill_strip в обход clear_strip
         try:
             self.neo.fill_strip(0, 0, 0, 0)
             self.neo.update_strip()
-            self.get_logger().warn("Matrix cleared via forced fill_strip")
+            self.get_logger().warning("Matrix cleared via forced fill_strip")
         except Exception as e:
             self.get_logger().error(f"Error clearing matrix on shutdown: {str(e)}")
 
