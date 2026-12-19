@@ -154,6 +154,7 @@ def _install_stubs():
     rclpy.init = lambda *a, **k: None
     rclpy.spin = lambda *a, **k: None
     rclpy.shutdown = lambda *a, **k: None
+    rclpy.try_shutdown = lambda *a, **k: None
     rclpy_node = types.ModuleType('rclpy.node')
     rclpy_node.Node = Node
     rclpy.node = rclpy_node
