@@ -95,7 +95,7 @@ class LEDMatrixSimple(Node):
                 self.get_logger().error(f"Failed to initialize LED matrix: {str(e)}")
                 self.matrix_initialized = False
         else:
-            self.get_logger().warn("Running in simulation mode (pi5neo not available)")
+            self.get_logger().warning("Running in simulation mode (pi5neo not available)")
 
         # Подписываемся на топик с данными
         self.data_subscription = self.create_subscription(
@@ -115,13 +115,13 @@ class LEDMatrixSimple(Node):
     def data_callback(self, msg):
         """Обрабатывает входящие данные для отображения на матрице."""
         if not self.matrix_initialized:
-            self.get_logger().warn("Matrix not initialized, skipping data")
+            self.get_logger().warning("Matrix not initialized, skipping data")
             return
 
         # Проверяем длину данных
         expected_length = self.num_leds * 3
         if len(msg.data) != expected_length:
-            self.get_logger().warn(f"Received data with incorrect length: {len(msg.data)} (expected {expected_length})")
+            self.get_logger().warning(f"Received data with incorrect length: {len(msg.data)} (expected {expected_length})")
             return
 
         try:
@@ -176,7 +176,7 @@ class LEDMatrixSimple(Node):
         now = time.monotonic()
         if now - self._limit_log_at < 60.0:
             return
-        self.get_logger().warn(
+        self.get_logger().warning(
             f"Current limiter: {self._limited_frames} frame(s) scaled down to stay under "
             f"{self.max_current_ma:.0f} mA (deepest scale {self._min_scale:.2f})"
         )
@@ -197,21 +197,21 @@ class LEDMatrixSimple(Node):
             через fill_strip(0,0,0,0) + update_strip().
         """
         if not self.matrix_initialized:
-            self.get_logger().warn("Matrix not initialized, cannot clear")
+            self.get_logger().warning("Matrix not initialized, cannot clear")
             return
 
         for attempt in range(1, retries + 1):
             try:
                 self.neo.clear_strip()
             except Exception as e:
-                self.get_logger().warn(f"clear_strip failed (attempt {attempt}/{retries}): {str(e)}")
+                self.get_logger().warning(f"clear_strip failed (attempt {attempt}/{retries}): {str(e)}")
 
             try:
                 self.neo.update_strip()
                 self.get_logger().info("Matrix cleared on shutdown")
                 return
             except Exception as e:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f"update_strip failed (attempt {attempt}/{retries}): {str(e)}"
                 )
                 # SPI-устройство могло пропасть (например, удалено при остановке):
@@ -223,13 +223,13 @@ class LEDMatrixSimple(Node):
                 try:
                     self.neo.open_spi_device(self.spi_device)
                 except Exception as e:
-                    self.get_logger().warn(f"Failed to reopen SPI device: {str(e)}")
+                    self.get_logger().warning(f"Failed to reopen SPI device: {str(e)}")
 
         # Финальная попытка: force-очистка через fill_strip в обход clear_strip
         try:
             self.neo.fill_strip(0, 0, 0, 0)
             self.neo.update_strip()
-            self.get_logger().warn("Matrix cleared via forced fill_strip")
+            self.get_logger().warning("Matrix cleared via forced fill_strip")
         except Exception as e:
             self.get_logger().error(f"Error clearing matrix on shutdown: {str(e)}")
 
@@ -238,6 +238,26 @@ class LEDMatrixSimple(Node):
         if self.matrix_initialized:
             self.clear_matrix()
         super().destroy_node()
+
+
+# Причина отказа rcl, когда контекст уже закрыл обработчик SIGINT (RCL_RET_ALREADY_SHUTDOWN).
+ALREADY_SHUT_DOWN = 'rcl_shutdown already called'
+
+
+def shutdown_rclpy(ros=rclpy):
+    """Закрыть контекст rclpy, если его ещё не закрыл обработчик SIGINT.
+
+    ``rclpy.shutdown()`` после сигнала (и ``try_shutdown`` - гонка с потоком обработчика, rmw_zenoh
+    закрывает сессию не мгновенно) падал ``RCLError: rcl_shutdown already called`` на каждой
+    остановке контейнера led-matrix (krikz/rob_box_project, выкатки 16.12.2026 22:18Z и
+    17.12 00:34:49Z): «process has died … exit code 1». Отказ ровно с этой причиной - штатная
+    остановка; любая другая ошибка летит дальше.
+    """
+    try:
+        ros.try_shutdown()
+    except Exception as exc:  # noqa: B902 - RCLError лежит в приватном rclpy._rclpy_pybind11
+        if ALREADY_SHUT_DOWN not in str(exc):
+            raise
 
 
 def main(args=None):
@@ -250,7 +270,7 @@ def main(args=None):
         pass
     finally:
         led_matrix_simple.destroy_node()
-        rclpy.shutdown()
+        shutdown_rclpy()
 
 if __name__ == '__main__':
     main()

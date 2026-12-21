@@ -31,11 +31,11 @@ class LEDMatrixCompositor(Node):
             self.get_logger().info(f"Compositor configuration loaded from YAML: {config_file}")
         else:
             if config_file:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f"Compositor config file not found: {config_file}; using embedded defaults"
                 )
             else:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     "No config_file parameter set; using embedded defaults. "
                     "Deployments must pass the YAML config via launch."
                 )
@@ -287,7 +287,7 @@ class LEDMatrixCompositor(Node):
             if group_name not in self.logical_groups_map:
                 # Показываем предупреждение только один раз для каждой неизвестной группы
                 if group_name not in self.warned_unknown_groups:
-                    self.get_logger().warn(f"Unknown logical group: '{group_name}'")
+                    self.get_logger().warning(f"Unknown logical group: '{group_name}'")
                     self.warned_unknown_groups.add(group_name)
                 return
 
@@ -298,17 +298,17 @@ class LEDMatrixCompositor(Node):
             expected_size = expected_width * expected_height * 3
 
             if msg.width != expected_width or msg.height != expected_height:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f"Image size {msg.width}x{msg.height} doesn't match group '{group_name}' size {expected_width}x{expected_height}"
                 )
                 return
 
             if msg.encoding != 'rgb8':
-                self.get_logger().warn(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
+                self.get_logger().warning(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
                 return
 
             if len(msg.data) != expected_size:
-                self.get_logger().warn(f"Image data size {len(msg.data)} doesn't match expected size {expected_size}")
+                self.get_logger().warning(f"Image data size {len(msg.data)} doesn't match expected size {expected_size}")
                 return
 
             self._handle_logical_group(group, msg.data)
@@ -323,16 +323,16 @@ class LEDMatrixCompositor(Node):
         if unknown:
             for name in unknown:
                 if name not in self.warned_unknown_groups:
-                    self.get_logger().warn(f"Unknown logical group: '{name}'")
+                    self.get_logger().warning(f"Unknown logical group: '{name}'")
                     self.warned_unknown_groups.add(name)
             return
         if msg.encoding != 'rgb8':
-            self.get_logger().warn(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
+            self.get_logger().warning(f"Unsupported image encoding: {msg.encoding}. Expected 'rgb8'")
             return
         groups = [self.logical_groups_map[n] for n in names]
         pixels = sum(g['width'] * g['height'] for g in groups)
         if msg.height != 1 or msg.width != pixels or len(msg.data) != pixels * 3:
-            self.get_logger().warn(
+            self.get_logger().warning(
                 f"Frame {msg.width}x{msg.height} ({len(msg.data)} bytes) doesn't match groups "
                 f"{names}: expected {pixels}x1 ({pixels * 3} bytes)"
             )
@@ -494,7 +494,7 @@ class LEDMatrixCompositor(Node):
         if group_name not in self.logical_groups_map:
             # Показываем предупреждение только один раз для каждой неизвестной группы
             if group_name not in self.warned_unknown_groups:
-                self.get_logger().warn(f"Unknown logical group: '{group_name}'")
+                self.get_logger().warning(f"Unknown logical group: '{group_name}'")
                 self.warned_unknown_groups.add(group_name)
             return
 
@@ -513,6 +513,26 @@ class LEDMatrixCompositor(Node):
             self.clear_group(group['name'])
 
 
+# Причина отказа rcl, когда контекст уже закрыл обработчик SIGINT (RCL_RET_ALREADY_SHUTDOWN).
+ALREADY_SHUT_DOWN = 'rcl_shutdown already called'
+
+
+def shutdown_rclpy(ros=rclpy):
+    """Закрыть контекст rclpy, если его ещё не закрыл обработчик SIGINT.
+
+    ``rclpy.shutdown()`` после сигнала (и ``try_shutdown`` - гонка с потоком обработчика, rmw_zenoh
+    закрывает сессию не мгновенно) падал ``RCLError: rcl_shutdown already called`` на каждой
+    остановке контейнера led-matrix (krikz/rob_box_project, выкатки 16.12.2026 22:18Z и
+    17.12 00:34:49Z): «process has died … exit code 1». Отказ ровно с этой причиной - штатная
+    остановка; любая другая ошибка летит дальше.
+    """
+    try:
+        ros.try_shutdown()
+    except Exception as exc:  # noqa: B902 - RCLError лежит в приватном rclpy._rclpy_pybind11
+        if ALREADY_SHUT_DOWN not in str(exc):
+            raise
+
+
 def main(args=None):
     rclpy.init(args=args)
     led_matrix_compositor = LEDMatrixCompositor()
@@ -523,7 +543,7 @@ def main(args=None):
         pass
     finally:
         led_matrix_compositor.destroy_node()
-        rclpy.shutdown()
+        shutdown_rclpy()
 
 if __name__ == '__main__':
     main()

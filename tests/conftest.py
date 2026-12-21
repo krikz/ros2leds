@@ -28,10 +28,10 @@ class _Logger:
     def info(self, msg):
         self._log('info', msg)
 
-    def warn(self, msg):
+    # Только warning: в rclpy Lyrical у логгера нет .warn() (rob_box_project#6302) — вызов .warn в коде
+    # узла уронит тест так же, как узел на роботе. Метка записи прежняя — 'warn'.
+    def warning(self, msg):
         self._log('warn', msg)
-
-    warning = warn
 
     def error(self, msg):
         self._log('error', msg)
@@ -154,6 +154,7 @@ def _install_stubs():
     rclpy.init = lambda *a, **k: None
     rclpy.spin = lambda *a, **k: None
     rclpy.shutdown = lambda *a, **k: None
+    rclpy.try_shutdown = lambda *a, **k: None
     rclpy_node = types.ModuleType('rclpy.node')
     rclpy_node.Node = Node
     rclpy.node = rclpy_node
