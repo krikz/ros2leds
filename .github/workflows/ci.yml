@@ -13,7 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.10', '3.12']
+        # 3.10 - Humble (Ubuntu 22.04), 3.14 - Lyrical (Ubuntu 26.04)
+        python-version: ['3.10', '3.12', '3.14']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,9 +30,19 @@ jobs:
         run: python -m pytest tests -v -p no:cacheprovider
 
   colcon:
-    name: colcon build + node smoke (ROS 2 Humble)
+    # Lyrical is the line the robot runs (rob_box_project#6302); Humble stays
+    # while the rollback branch lives. The job name keeps the old Humble title.
+    name: colcon build + node smoke (ROS 2 ${{ matrix.title }})
     runs-on: ubuntu-latest
-    container: ros:humble-ros-base
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: humble
+            title: Humble
+          - distro: lyrical
+            title: Lyrical
+    container: ros:${{ matrix.distro }}-ros-base
     defaults:
       run:
         shell: bash
@@ -45,7 +56,7 @@ jobs:
           apt-get install -y --no-install-recommends python3-yaml python3-numpy
       - name: colcon build
         run: |
-          source /opt/ros/humble/setup.bash
+          source /opt/ros/${{ matrix.distro }}/setup.bash
           colcon build --packages-select led_matrix_driver led_matrix_compositor led_matrix_effects \
             --event-handlers console_direct+
       # No SPI in CI: pi5neo is absent, so the driver starts in simulation
